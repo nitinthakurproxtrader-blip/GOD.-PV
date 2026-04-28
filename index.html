@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>AI CORE</title>
+
+<style>
+body{
+  background:black;
+  color:white;
+  font-family:Arial;
+  text-align:center;
+}
+
+h1{color:#00ffc3;}
+
+.btns button{
+  padding:8px 15px;
+  margin:5px;
+  border:none;
+  border-radius:10px;
+  background:#222;
+  color:white;
+}
+
+.active{background:#ff00cc;}
+
+.big{color:cyan;}
+.small{color:pink;}
+
+table{
+  width:90%;
+  margin:auto;
+  border-collapse:collapse;
+}
+
+td,th{
+  padding:8px;
+  border-bottom:1px solid #333;
+}
+
+.win{color:lime;}
+.loss{color:red;}
+
+</style>
+</head>
+
+<body>
+
+<h1>AI CORE</h1>
+
+<div class="btns">
+  <button onclick="changeMode('30S',this)">30S</button>
+  <button onclick="changeMode('1M',this)" class="active">1M</button>
+  <button onclick="changeMode('3M',this)">3M</button>
+  <button onclick="changeMode('5M',this)">5M</button>
+</div>
+
+<h3 id="period">PERIOD: --</h3>
+<h1 id="prediction">--</h1>
+
+<table>
+<thead>
+<tr>
+<th>PERIOD</th>
+<th>PRED</th>
+<th>NUM</th>
+<th>STATUS</th>
+</tr>
+</thead>
+<tbody id="tableBody"></tbody>
+</table>
+
+<script>
+
+let api = "https://draw.ar-lottery01.com/WinGo/WinGo_1M/GetHistoryIssuePage.json";
+
+let currentPeriod = null;
+let currentPrediction = null;
+
+let history = [];
+
+function predictRandom(){
+  return Math.random() > 0.5 ? "BIG" : "SMALL";
+}
+
+function changeMode(mode,btn){
+
+  document.querySelectorAll("button").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+
+  if(mode==="30S") api="https://draw.ar-lottery01.com/WinGo/WinGo_30S/GetHistoryIssuePage.json";
+  if(mode==="1M") api="https://draw.ar-lottery01.com/WinGo/WinGo_1M/GetHistoryIssuePage.json";
+  if(mode==="3M") api="https://draw.ar-lottery01.com/WinGo/WinGo_3M/GetHistoryIssuePage.json";
+  if(mode==="5M") api="https://draw.ar-lottery01.com/WinGo/WinGo_5M/GetHistoryIssuePage.json";
+
+  currentPeriod=null;
+  history=[];
+  document.getElementById("tableBody").innerHTML="";
+}
+
+async function fetchData(){
+
+  let res = await fetch(api);
+  let data = await res.json();
+
+  let latest = data.data.list[0];
+
+  let newPeriod = latest.issueNumber;
+  let resultNum = parseInt(latest.number);
+  let result = resultNum >=5 ? "BIG":"SMALL";
+
+  // 👉 First time
+  if(currentPeriod === null){
+    currentPeriod = newPeriod;
+    currentPrediction = predictRandom();
+
+    updateUI(currentPeriod,currentPrediction);
+    return;
+  }
+
+  // 👉 Jab new period aaye
+  if(newPeriod !== currentPeriod){
+
+    let status = (currentPrediction === result) ? "WIN":"LOSS";
+
+    history.unshift({
+      period: currentPeriod,
+      pred: currentPrediction,
+      num: resultNum,
+      status: status
+    });
+
+    updateTable();
+
+    // 👉 New prediction for next period
+    currentPeriod = newPeriod;
+    currentPrediction = predictRandom();
+
+    updateUI(currentPeriod,currentPrediction);
+  }
+}
+
+function updateUI(period,pred){
+  document.getElementById("period").innerText = "PERIOD: " + period;
+  document.getElementById("prediction").innerText = pred;
+  document.getElementById("prediction").className = pred==="BIG"?"big":"small";
+}
+
+function updateTable(){
+  let tbody=document.getElementById("tableBody");
+  tbody.innerHTML="";
+
+  history.slice(0,10).forEach(r=>{
+    tbody.innerHTML+=`
+    <tr>
+      <td>${r.period}</td>
+      <td>${r.pred}</td>
+      <td>${r.num}</td>
+      <td class="${r.status==='WIN'?'win':'loss'}">${r.status}</td>
+    </tr>
+    `;
+  });
+}
+
+setInterval(fetchData,5000);
+
+</script>
+
+</body>
+</html>
